@@ -10,13 +10,14 @@ Zero-exposure 1Password secret broker, MCP shim, and macOS menu-bar visualizer (
 
 ```sh
 brew tap jasval/tap
+brew trust --cask jasval/tap/keyferry
 brew install --cask jasval/tap/keyferry
 ```
 
-Or in a single command:
+Homebrew 7+ refuses to load casks from third-party taps until you trust them, so the `brew trust` step is required. Without a separate `brew tap`:
 
 ```sh
-brew install --cask jasval/tap/keyferry
+brew trust --cask jasval/tap/keyferry && brew install --cask jasval/tap/keyferry
 ```
 
 #### Post-Install Setup
