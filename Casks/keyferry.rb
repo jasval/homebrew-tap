@@ -1,6 +1,6 @@
 cask "keyferry" do
-  version "0.2.2"
-  sha256 "497dbcf72bb0333b2e160fda444242589d8f32c800a6b09974f7898e9ecd388f"
+  version "0.3.0"
+  sha256 "d300c59bbf7fd984ae849ced3cfb1783ba9e1b4cac2005f625e9379f0b408797"
 
   url "https://github.com/jasval/homebrew-tap/releases/download/keyferry-v#{version}/Keyferry-#{version}-arm64.dmg"
   name "Keyferry"
@@ -23,11 +23,38 @@ cask "keyferry" do
   # The root daemon is removed only by zap: Homebrew also runs `uninstall`
   # during `brew upgrade`, which must not tear down the daemon.
   # A missing stage is a no-op; the stage is removed only if uninstall.sh succeeds.
+  # uninstall.sh runs as root, so the checks first require it to be root-owned, not
+  # group/world-writable and ACL-free, at its real path, in directories up to / that
+  # are root-owned, not group/world-writable and have no ACL allow entry. Otherwise
+  # zap refuses, says why and leaves the stage in place. PATH is pinned first: brew
+  # runs this with sudo -E and a user-owned shims directory at the front of PATH.
   zap script: {
         executable: "/bin/sh",
         args:       [
           "-c",
-          'test ! -e "$0" || { "$0" --purge-policy && /bin/rm -rf /usr/local/share/op-broker-src; }',
+          <<~SH + 'test ! -e "$0" || { "$0" --purge-policy && /bin/rm -rf /usr/local/share/op-broker-src; }',
+            PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
+            test -e "$0" || test -L "$0" || exit 0
+            refuse() { echo "keyferry zap: not running $0: $*" >&2; exit 1; }
+            inspect() {
+              test ! -L "$1" || refuse "$1 is a symlink"
+              o="$(stat -f %u "$1")" && m="$(stat -f %Lp "$1")" && a="$(ls -led "$1")" || refuse "cannot inspect $1"
+              test "$o" = 0 || refuse "$1 is not owned by root"
+              test "$((0$m & 022))" = 0 || refuse "$1 is group/world-writable"
+            }
+            d="$(cd "$(dirname "$0")" && pwd -P)" || refuse "cannot resolve its directory"
+            test "$d/$(basename "$0")" = "$0" || refuse "its path is not canonical ($d)"
+            inspect "$0"
+            test -f "$0" || refuse "it is not a regular file"
+            test $(echo "$a" | wc -l) -eq 1 || refuse "it has an ACL: $a"
+            p="$d"
+            while :; do
+              inspect "$p"
+              case "$a" in *" allow "*) refuse "$p has an ACL allow entry: $a" ;; esac
+              test "$p" = / && break
+              p="$(dirname "$p")"
+            done
+          SH
           "/usr/local/share/op-broker-src/install/uninstall.sh",
         ],
         sudo:       true,
@@ -45,7 +72,7 @@ cask "keyferry" do
          op service-account create "Agent Broker" --vault "Agent Secrets":read_items,write_items
 
     2. Open Keyferry from Applications -> Setup & Distribution ->
-       "Stage & Install / Update in Terminal…" to install the root _opbroker daemon.
+       "Install / Update Daemon…" to install the root _opbroker daemon.
 
     3. Point your MCP client (Claude Code, Cursor, Codex, T3 Code) to:
          /usr/local/libexec/op-broker/op-broker-mcp
