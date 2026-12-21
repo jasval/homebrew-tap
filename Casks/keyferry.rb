@@ -1,6 +1,6 @@
 cask "keyferry" do
-  version "1.2.0"
-  sha256 "286a6dc932ebaaba296536e7034f7a1470621d5dd84ef095ed220e8c54ad133a"
+  version "1.3.0"
+  sha256 "49fa4654a600e12a13419c9bf478f200be0766b16de24feac9835a8226a01248"
 
   url "https://github.com/jasval/homebrew-tap/releases/download/keyferry-v#{version}/Keyferry-#{version}-arm64.dmg"
   name "Keyferry"
